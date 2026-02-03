@@ -1,0 +1,107 @@
+services:
+  users-ms:
+    build:
+      context: ./TicketingMicroServicesApiNet/UsersMicroService
+      dockerfile: Dockerfile
+    container_name: users-ms
+    ports:
+      - "5007:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=sqlserver_db;Database=UsersMicroServiceDB;User Id=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - JwtSettings__Secret=super-secret-key-that-is-at-least-32-chars-long
+    depends_on:
+      - sqlserver_db
+    networks:
+      - ticketingnet
+
+  tickets-ms:
+    build:
+      context: ./TicketingMicroServicesApiNet/TicketsMicroService
+      dockerfile: Dockerfile
+    container_name: tickets-ms
+    ports:
+      - "5012:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=sqlserver_db;Database=TicketsMicroServiceDB;User Id=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - ServiceUrls__Users=http://users-ms:80
+      - ServiceUrls__Notifications=http://notifications-ms:80
+      - ServiceUrls__AuditLogs=http://auditlogs-ms:80
+      - CloudinarySettings__CloudName=${CLOUDINARY_CLOUD_NAME}
+      - CloudinarySettings__ApiKey=${CLOUDINARY_API_KEY}
+      - CloudinarySettings__ApiSecret=${CLOUDINARY_API_SECRET}
+    depends_on:
+      - sqlserver_db
+      - users-ms
+    networks:
+      - ticketingnet
+
+  notifications-ms:
+    build:
+      context: ./TicketingMicroServicesApiNet/NotificationsMicroService
+      dockerfile: Dockerfile
+    container_name: notifications-ms
+    ports:
+      - "5278:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=sqlserver_db;Database=NotificationsMicroServiceDB;User Id=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - BREVO_API_KEY=${BREVO_API_KEY}
+      - EmailConfiguration__BrevoApiKey=${BREVO_API_KEY}
+    depends_on:
+      - sqlserver_db
+    networks:
+      - ticketingnet
+
+  auditlogs-ms:
+    build:
+      context: ./TicketingMicroServicesApiNet/AuditLogsMicroService
+      dockerfile: Dockerfile
+    container_name: auditlogs-ms
+    ports:
+      - "5001:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=sqlserver_db;Database=AuditLogsMicroServiceDB;User Id=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+    depends_on:
+      - sqlserver_db
+    networks:
+      - ticketingnet
+
+  ticketingangular:
+    build:
+      context: ./TicketingMicroServicesAngular
+      dockerfile: Dockerfile
+    container_name: ticketingangular
+    ports:
+      - "4200:80"
+    depends_on:
+      - users-ms
+      - tickets-ms
+    networks:
+      - ticketingnet
+
+  sqlserver_db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver_db
+    environment:
+      - SA_PASSWORD=YourStrongPassword123!
+      - ACCEPT_EULA=Y
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - ticketingnet
+
+volumes:
+  sqlserver_data:
+
+networks:
+  ticketingnet:
+    driver: bridge

@@ -1,0 +1,6 @@
+@TicketsMicroService.Api_HostAddress = http://localhost:5012
+
+GET {{TicketsMicroService.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
